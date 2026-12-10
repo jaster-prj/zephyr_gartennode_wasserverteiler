@@ -68,7 +68,7 @@ static void native_sim_update_hall_inputs(void)
 	};
 
 	uint8_t states[ARRAY_SIZE(hall)];
-	uint8_t hall_override[ARRAY_SIZE(hall)];
+	uint8_t hall_override[ARRAY_SIZE(hall)] = {0};
 	bool has_hall_override = native_sim_gpio_receive_hall(
 		hall_override, ARRAY_SIZE(hall_override));
 
@@ -90,6 +90,7 @@ static CO_SDO_abortCode_t odf_2102(CO_ODF_arg_t *odf_arg);
 static CO_SDO_abortCode_t odf_2103(CO_ODF_arg_t *odf_arg);
 static CO_SDO_abortCode_t odf_2105(CO_ODF_arg_t *odf_arg);
 static CO_SDO_abortCode_t odf_2107(CO_ODF_arg_t *odf_arg);
+static CO_SDO_abortCode_t odf_2108(CO_ODF_arg_t *odf_arg);
 static CO_SDO_abortCode_t odf_2109(CO_ODF_arg_t *odf_arg);
 static CO_SDO_abortCode_t odf_2111(CO_ODF_arg_t *odf_arg);
 static CO_SDO_abortCode_t odf_2112(CO_ODF_arg_t *odf_arg);
@@ -127,6 +128,8 @@ static void main_watchdog_callback(int channel_id, void *user_data)
  */
 static void initialize()
 {
+	/* Restore retained position, or mark unknown on a fresh/uninitialized RAM. */
+	valve_state_init();
 	if (led_init() != 0) {
 		LOG_ERR("LED initialization failed");
 	}
@@ -248,6 +251,23 @@ static CO_SDO_abortCode_t odf_2107(CO_ODF_arg_t *odf_arg)
 	if (valve_set_state((odf_arg->subIndex - 1)>>1, 0xFF) != 0) {
 		return CO_SDO_AB_GENERAL;
 	}
+	return CO_SDO_AB_NONE;
+}
+
+/**
+ * @brief Allow an external client to explicitly invalidate a valve position.
+ */
+static CO_SDO_abortCode_t odf_2108(CO_ODF_arg_t *odf_arg)
+{
+	if (odf_arg->reading) {
+		return CO_SDO_AB_NONE;
+	}
+	if (odf_arg->data == NULL || odf_arg->subIndex == 0U ||
+	    odf_arg->subIndex > 2U || *odf_arg->data != 0xFFU) {
+		return CO_SDO_AB_INVALID_VALUE;
+	}
+
+	(void)valve_set_state(odf_arg->subIndex - 1U, 0xFFU);
 	return CO_SDO_AB_NONE;
 }
 
@@ -463,6 +483,8 @@ int main(void)
 				odf_2105, NULL, 0U, 0U);
 		CO_OD_configure(CO->SDO[0], OD_2107_relaisCmd,
 				odf_2107, NULL, 0U, 0U);
+		CO_OD_configure(CO->SDO[0], OD_2108_valveState,
+				odf_2108, NULL, 0U, 0U);
 		CO_OD_configure(CO->SDO[0], OD_2109_valveCmd,
 				odf_2109, NULL, 0U, 0U);
 		CO_OD_configure(CO->SDO[0], OD_2110_valveRoutineTime,
@@ -590,7 +612,16 @@ int main(void)
 					elapsed = 1U;
 				}
 #else
-				elapsed = 0U;
+				/*
+				 * CO_process() can request immediate work (timeout == 0).
+				 * Do not spin at main-thread priority in that case: the
+				 * sensor and valve worker threads must still get CPU time.
+				 */
+				k_sleep(K_MSEC(1));
+				elapsed = (uint32_t)k_uptime_delta(&timestamp);
+				if (elapsed == 0U) {
+					elapsed = 1U;
+				}
 #endif
 			}
 		}

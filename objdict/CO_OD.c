@@ -337,7 +337,7 @@ const CO_OD_entry_t CO_OD[56] = {
 {0x2105, 0x02, 0x0f, 1, (void*)&CO_OD_EEPROM.sensorMapping[0]},
 {0x2106, 0x04, 0x26, 1, (void*)&CO_OD_RAM.relaisState[0]},
 {0x2107, 0x04, 0x1a, 1, (void*)&CO_OD_RAM.relaisCmd[0]},
-{0x2108, 0x02, 0x26, 1, (void*)&CO_OD_RAM.valveState[0]},
+{0x2108, 0x02, 0x3e, 1, (void*)&CO_OD_RAM.valveState[0]},
 {0x2109, 0x02, 0x1a, 1, (void*)&CO_OD_RAM.valveCmd[0]},
 {0x2110, 0x00, 0x8f, 4, (void*)&CO_OD_EEPROM.valveRoutineTime},
 {0x2111, 0x04, 0x0f, 1, (void*)&CO_OD_EEPROM.valveMapping[0]},

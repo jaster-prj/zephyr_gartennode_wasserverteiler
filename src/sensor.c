@@ -171,6 +171,34 @@ bool sensor_enabled(void) {
 	return OD_sensorEnable == 1;
 }
 
+/*
+ * Resolve the configured Hall measurement to a valve position. A mapping
+ * encodes valve index in bits [2:2], Hall level in bit 1, and position in bit 0.
+ */
+bool sensor_get_mapped_valve_state(uint8_t valve_idx, uint8_t *state)
+{
+	if (valve_idx >= ARRAY_SIZE(sensors) || state == NULL ||
+	    !sensor_enabled()) {
+		return false;
+	}
+
+	for (size_t i = 0; i < ARRAY_SIZE(sensors); i++) {
+		uint8_t mapping = OD_sensorMapping[i];
+
+		if (mapping >= 8U || (mapping >> 2) != valve_idx) {
+			continue;
+		}
+
+		bool hall_level = (mapping & 0x02U) != 0U;
+		bool position = (mapping & 0x01U) != 0U;
+		bool measured = OD_sensorMeasurement[i] != 0U;
+
+		*state = (measured == hall_level) ? position : !position;
+		return true;
+	}
+
+	return false;
+}
 
 /**
  * @brief Sensor thread function
@@ -206,9 +234,11 @@ void sensor_func(void *d0, void *d1, void *d2) {
 				CO_LOCK_OD();
 				OD_sensorMeasurement[i] = (BOOLEAN)(sensor_value[i]);
 				CO_UNLOCK_OD();
-				if (sensor_valve_state[i].state == (BOOLEAN)(OD_sensorMeasurement[i])) {
-					valve_set_state(sensor_valve_state[i].idx, sensor_valve_state[i].value);
-				}
+			}
+			/* Validate the initial sample as well as later transitions. */
+			if (sensor_valve_state[i].state == (BOOLEAN)sensor_value[i]) {
+				valve_set_state(sensor_valve_state[i].idx,
+						sensor_valve_state[i].value);
 			}
 		}
         k_sleep(K_MSEC(OD_sensorPeriode));
@@ -235,12 +265,11 @@ int sensor_process(void) {
 		for (int i = 0; i < ARRAY_SIZE(sensors); i++) {
 			bool value = gpio_pin_get_dt(sensors[i]) != 0;
 
-			if ((bool)OD_sensorMeasurement[i] == value) {
-				continue;
+			if ((bool)OD_sensorMeasurement[i] != value) {
+				CO_LOCK_OD();
+				OD_sensorMeasurement[i] = (BOOLEAN)value;
+				CO_UNLOCK_OD();
 			}
-			CO_LOCK_OD();
-			OD_sensorMeasurement[i] = (BOOLEAN)value;
-			CO_UNLOCK_OD();
 			if (sensor_valve_state[i].state == value) {
 				(void)valve_set_state(sensor_valve_state[i].idx,
 						      sensor_valve_state[i].value);

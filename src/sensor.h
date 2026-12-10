@@ -19,6 +19,7 @@ int sensor_init(void);
 void sensor_func(void *d0, void *d1, void *d2);
 int sensor_enable(bool value);
 bool sensor_enabled(void);
+bool sensor_get_mapped_valve_state(uint8_t valve_idx, uint8_t *state);
 int sensor_process(void);
 
 #endif /* _SENSOR_H */

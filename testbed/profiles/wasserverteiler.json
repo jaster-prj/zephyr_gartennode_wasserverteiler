@@ -1,0 +1,62 @@
+{
+  "name": "wasserverteiler",
+  "node_id": 14,
+  "environment": {
+    "actors": [
+      {
+        "id": "home_supply",
+        "display": "Valve home supply",
+        "state": "current_degree"
+      },
+      {
+        "id": "cistern_supply",
+        "display": "Valve cistern supply",
+        "state": "current_degree"
+      }
+    ]
+  },
+  "node_configuration": {
+    "relay_mapping": {
+      "relay1": { "valve": "home_supply", "direction": "close", "gpio": "PA1", "output_index": 0 },
+      "relay2": { "valve": "home_supply", "direction": "open", "gpio": "PA2", "output_index": 1 },
+      "relay3": { "valve": "cistern_supply", "direction": "close", "gpio": "PA3", "output_index": 2 },
+      "relay4": { "valve": "cistern_supply", "direction": "open", "gpio": "PA4", "output_index": 3 }
+    },
+    "travel_time_ms_per_90_degrees": 17000,
+    "power": {
+      "enabled": true,
+      "runtime_configurable": true,
+      "off_behavior": "hold_position"
+    },
+    "valves": {
+      "home_supply": {
+        "initial_degree": 0,
+        "magnet_positions_degree": [180, 0]
+      },
+      "cistern_supply": {
+        "initial_degree": 0,
+        "magnet_positions_degree": [180, 0]
+      }
+    },
+    "hall_sensors": {
+      "hall1": {
+        "gpio": "PA6",
+        "pin": 6,
+        "valve": "home_supply",
+        "field_level": "low",
+        "activation_tolerance_degrees": 10
+      },
+      "hall2": {
+        "gpio": "PA7",
+        "pin": 7,
+        "valve": "cistern_supply",
+        "field_level": "low",
+        "activation_tolerance_degrees": 10
+      }
+    },
+    "touch_input": {
+      "gpio": "PB1",
+      "behavior": "toggle_selected_valve"
+    }
+  }
+}

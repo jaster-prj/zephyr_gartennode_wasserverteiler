@@ -2012,7 +2012,7 @@ ParameterName=
 ObjectType=0x7
 ;StorageLocation=RAM
 DataType=0x0005
-AccessType=ro
+AccessType=rw
 DefaultValue=
 PDOMapping=1
 
@@ -2021,7 +2021,7 @@ ParameterName=
 ObjectType=0x7
 ;StorageLocation=RAM
 DataType=0x0005
-AccessType=ro
+AccessType=rw
 DefaultValue=
 PDOMapping=1
 

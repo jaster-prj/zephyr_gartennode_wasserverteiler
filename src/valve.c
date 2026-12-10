@@ -7,6 +7,7 @@
 #include <zephyr/logging/log.h>
 #include <canopennode.h>
 #include "valve.h"
+#include "sensor.h"
 
 #define VALVE_STACK 1024
 
@@ -33,6 +34,38 @@ static _thread_t valve_thread[2];
 */
 static _thread_t valve_thread1;
 static _thread_t valve_thread2;
+
+#define VALVE_STATE_RETENTION_MAGIC 0x56414C56U
+
+static struct {
+	uint32_t magic;
+	uint8_t state[2];
+} retained_valve_state __noinit;
+
+void valve_state_init(void)
+{
+	bool valid = retained_valve_state.magic == VALVE_STATE_RETENTION_MAGIC;
+
+	for (uint8_t idx = 0; idx < ARRAY_SIZE(retained_valve_state.state); idx++) {
+		if (retained_valve_state.state[idx] != 0U &&
+		    retained_valve_state.state[idx] != 1U &&
+		    retained_valve_state.state[idx] != 0xFFU) {
+			valid = false;
+		}
+	}
+
+	if (!valid) {
+		retained_valve_state.magic = VALVE_STATE_RETENTION_MAGIC;
+		retained_valve_state.state[0] = 0xFFU;
+		retained_valve_state.state[1] = 0xFFU;
+	}
+
+	for (uint8_t idx = 0; idx < ARRAY_SIZE(retained_valve_state.state); idx++) {
+		CO_LOCK_OD();
+		OD_valveState[idx] = retained_valve_state.state[idx];
+		CO_UNLOCK_OD();
+	}
+}
 
 #if defined(CONFIG_BOARD_NATIVE_SIM)
 struct native_valve_motion {
@@ -93,7 +126,13 @@ static void native_valve_process(void)
 				continue;
 			}
 
-			(void)valve_set_state(idx, motion->target_open ? 1U : 0U);
+			uint8_t measured_state;
+
+			if (sensor_get_mapped_valve_state(idx, &measured_state)) {
+				(void)valve_set_state(idx, measured_state);
+			} else {
+				(void)valve_set_state(idx, motion->target_open ? 1U : 0U);
+			}
 			motion->active = false;
 		}
 
@@ -141,6 +180,8 @@ int valve_set_state(uint8_t idx, uint8_t state) {
 	CO_LOCK_OD();
 	OD_valveState[idx] = state;
 	CO_UNLOCK_OD();
+	retained_valve_state.state[idx] = state;
+	retained_valve_state.magic = VALVE_STATE_RETENTION_MAGIC;
 	return 0;
 }
 
@@ -240,7 +281,13 @@ void valve_func(void *d0, void *d1, void *d2) {
 	CO_LOCK_OD();
 	OD_relaisCmd[relais] = 0;
 	CO_UNLOCK_OD();
-	valve_set_state(params.idx, (uint8_t)params.value);
+	uint8_t measured_state;
+
+	if (sensor_get_mapped_valve_state(params.idx, &measured_state)) {
+		valve_set_state(params.idx, measured_state);
+	} else {
+		valve_set_state(params.idx, (uint8_t)params.value);
+	}
 	valve_running[params.idx] = false;
 	LOG_DBG("finish valve_func");
 }

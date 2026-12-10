@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1480" height="2220" viewBox="0 0 1480 2220" role="img" aria-labelledby="title desc">
+  <title id="title">Wasserverteiler collaboration diagram: QEMU and native-sim</title>
+  <desc id="desc">Sequence-style collaboration diagrams identify module behavior and separate CANopen interactions. QEMU CAN uses UDP to can-host-udp and can-bus QOM objects before the machine bxCAN peripheral and firmware CO_OD. Native-sim CAN uses a UDP-CAN gateway and native transport to firmware CO_OD.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0L10 5 0 10z" fill="#334155"/></marker>
+    <style>
+      text{font-family:Inter,"Segoe UI",Arial,sans-serif;fill:#172033}.title{font-size:29px;font-weight:700}.head{font-size:21px;font-weight:700}.participant{font-size:15px;font-weight:700}.msg{font-size:13px}.small{font-size:13px;fill:#475569}.lifeline{stroke:#94a3b8;stroke-width:1.5;stroke-dasharray:6 6}.message{stroke:#334155;stroke-width:2;marker-end:url(#arrow)}.back{stroke:#15803d;stroke-width:2;marker-end:url(#arrow)}.panel{stroke-width:2;rx:16}
+    </style>
+  </defs>
+  <rect width="1480" height="1540" fill="#f8fafc"/>
+  <text x="740" y="42" text-anchor="middle" class="title">Wasserverteiler · collaboration / message-flow diagrams</text>
+  <rect x="35" y="65" width="1410" height="125" class="panel" fill="#dbeafe" stroke="#60a5fa"/>
+  <text x="60" y="96" class="head">Dashboard / test inputs · garden/{garden}/modules/{module}/…</text>
+  <text x="60" y="127" class="msg">input/node_configuration JSON: relay_mapping, hall_mapping, magnets_degree (1–4 magnets/valve, each 0…&lt;360°), hall_field_level, hall_tolerance_degrees (0–45°)</text>
+  <text x="60" y="158" class="msg">travel_time_ms_per_90_degrees: 1–300000 ms (profile 17000); power_enabled: boolean · ERROR-configuration: test-only QMP JSON relay1–4 → none/stays_open/stays_closed</text>
+
+  <rect x="35" y="210" width="1410" height="590" class="panel" fill="#ecfdf5" stroke="#4ade80"/>
+  <text x="740" y="244" text-anchor="middle" class="head">QEMU production test collaboration</text>
+  <rect x="45" y="260" width="210" height="45" rx="8" fill="#fff" stroke="#94a3b8"/><text x="150" y="288" text-anchor="middle" class="participant">Python test</text>
+  <rect x="315" y="260" width="210" height="45" rx="8" fill="#fff" stroke="#94a3b8"/><text x="420" y="288" text-anchor="middle" class="participant">QemuEnvironmentAdapter</text>
+  <rect x="585" y="260" width="210" height="45" rx="8" fill="#fff" stroke="#94a3b8"/><text x="690" y="288" text-anchor="middle" class="participant">Valve QOM ×2</text>
+  <rect x="855" y="260" width="210" height="45" rx="8" fill="#fff" stroke="#94a3b8"/><text x="960" y="288" text-anchor="middle" class="participant">QEMU GPIOA/B</text>
+  <rect x="1125" y="260" width="250" height="45" rx="8" fill="#fff" stroke="#94a3b8"/><text x="1250" y="288" text-anchor="middle" class="participant">Production firmware / GPIO</text>
+  <path class="lifeline" d="M150 305V780M420 305V780M690 305V780M960 305V780M1250 305V780"/>
+  <text x="740" y="333" text-anchor="middle" class="msg">1 · Python test → QemuEnvironmentAdapter: node_configuration + ERROR-configuration JSON</text><path class="message" d="M150 345H420"/>
+  <text x="740" y="378" text-anchor="middle" class="msg">2 · QemuEnvironmentAdapter → each valve QOM: object-add, valve ID, magnets, Hall pin, tolerance, travel time, faults</text><path class="message" d="M420 390H690"/>
+  <text x="740" y="423" text-anchor="middle" class="msg">3 · QEMU GPIOA output-state PA1–PA4 → QemuEnvironmentAdapter: four firmware relay bits</text><path class="message" d="M960 435H420"/>
+  <text x="740" y="468" text-anchor="middle" class="msg">4 · QemuEnvironmentAdapter → valve QOMs: relay-open/relay-close booleans mapped per valve (home / cistern)</text><path class="message" d="M420 480H690"/>
+  <text x="740" y="513" text-anchor="middle" class="msg">5 · Valve QOMs → QEMU GPIOA input-state: Hall1 PA6 + Hall2 PA7 digital levels</text><path class="message" d="M690 525H960"/>
+  <text x="740" y="558" text-anchor="middle" class="msg">6 · QEMU GPIOA PA6/PA7 + GPIOB PB1 → firmware: Hall sensor levels + touch input</text><path class="message" d="M960 570H1250"/>
+  <text x="740" y="603" text-anchor="middle" class="msg">7 · Firmware → QEMU GPIOA PA1–PA4: open/close relay output levels</text><path class="message" d="M1250 615H960"/>
+  <text x="740" y="648" text-anchor="middle" class="msg">8 · Valve QOMs → QMP adapter → Python test: current-degree (0…&lt;360°), Hall, effective relay inputs</text><path class="back" d="M690 660H420"/><path class="back" d="M420 672H150"/>
+  <text x="740" y="724" text-anchor="middle" class="small">Each QOM instance models one valve; stuck-contact fault overrides logical relay input, not MCU GPIO output.</text>
+  <text x="740" y="751" text-anchor="middle" class="small">QMP device writes Hall levels to /machine/soc/gpioa input-state bits 6 and 7; firmware reads the MCU GPIO pins.</text>
+  <text x="740" y="777" text-anchor="middle" class="small">CANopen is a separate path shown below: the sensor/valve QOM devices do not handle CAN frames.</text>
+
+  <rect x="35" y="825" width="1410" height="660" class="panel" fill="#eff6ff" stroke="#38bdf8"/>
+  <text x="740" y="859" text-anchor="middle" class="head">native-sim production collaboration</text>
+  <rect x="45" y="875" width="190" height="45" rx="8" fill="#fff" stroke="#94a3b8"/><text x="140" y="903" text-anchor="middle" class="participant">Dashboard / MQTT</text>
+  <rect x="275" y="875" width="190" height="45" rx="8" fill="#fff" stroke="#94a3b8"/><text x="370" y="903" text-anchor="middle" class="participant">NativeSimAdapter</text>
+  <rect x="515" y="875" width="190" height="45" rx="8" fill="#fff" stroke="#94a3b8"/><text x="610" y="903" text-anchor="middle" class="participant">ValveBehavior model</text>
+  <rect x="755" y="875" width="190" height="45" rx="8" fill="#fff" stroke="#94a3b8"/><text x="850" y="903" text-anchor="middle" class="participant">native_sim_gpio.c</text>
+  <rect x="995" y="875" width="190" height="45" rx="8" fill="#fff" stroke="#94a3b8"/><text x="1090" y="903" text-anchor="middle" class="participant">native-sim firmware</text>
+  <rect x="1235" y="875" width="190" height="45" rx="8" fill="#fff" stroke="#94a3b8"/><text x="1330" y="903" text-anchor="middle" class="participant">Zephyr GPIO emulator</text>
+  <path class="lifeline" d="M140 920V1465M370 920V1465M610 920V1465M850 920V1465M1090 920V1465M1330 920V1465"/>
+  <text x="740" y="950" text-anchor="middle" class="msg">1 · Dashboard → NativeSimAdapter: input/node_configuration JSON + io-1 power GPIO topic</text><path class="message" d="M140 962H370"/>
+  <text x="740" y="982" text-anchor="middle" class="msg">2 · NativeSimAdapter → ValveBehavior: configure(node_configuration); model owns mechanics/configuration</text><path class="message" d="M370 994H610"/>
+  <text x="740" y="1014" text-anchor="middle" class="msg">3 · native-sim firmware (src/main.c) → NativeSimAdapter UDP 46009: relay GPIO snapshot bytes (0/1), relay1–4</text><path class="message" d="M1090 1026H370"/>
+  <text x="740" y="1046" text-anchor="middle" class="msg">4 · NativeSimAdapter → ValveBehavior: update(relay levels, configured power + external power)</text><path class="message" d="M370 1058H610"/>
+  <text x="740" y="1078" text-anchor="middle" class="msg">5 · ValveBehavior → NativeSimAdapter: BehaviorResult {angles, hall_levels} — model computes both outputs</text><path class="back" d="M610 1090H370"/>
+  <text x="740" y="1110" text-anchor="middle" class="msg">6 · Fan-out A: ValveBehavior hall_levels → Adapter UDP transport → native_sim_gpio.c:46010 (two 0/1 bytes)</text><path class="message" d="M370 1122H850"/>
+  <text x="740" y="1142" text-anchor="middle" class="msg">7 · native-sim firmware (src/main.c) → native_sim_gpio.c: native_sim_gpio_receive_hall(values, 2)</text><path class="message" d="M1090 1154H850"/>
+  <text x="740" y="1174" text-anchor="middle" class="msg">8 · native_sim_gpio.c → native-sim firmware (src/main.c): latest Hall override bytes returned to caller</text><path class="back" d="M850 1186H1090"/>
+  <text x="740" y="1206" text-anchor="middle" class="msg">9 · native-sim firmware (src/main.c) → Zephyr GPIO emulator: gpio_emul_input_set(sensor1, sensor2, Hall levels)</text><path class="message" d="M1090 1218H1330"/>
+  <text x="740" y="1238" text-anchor="middle" class="msg">10 · Fan-out B: ValveBehavior angles → Adapter MQTT publish → Dashboard state/valve/{home_supply,cistern_supply}/degree</text><path class="back" d="M370 1250H140"/>
+  <text x="740" y="1270" text-anchor="middle" class="msg">11 · NativeSimAdapter → Dashboard: configured state/gpio/* relay snapshots (retained 0/1)</text><path class="back" d="M370 1282H140"/>
+  <text x="740" y="1350" text-anchor="middle" class="small">ValveBehavior owns the calculation and returns one result: valve angles + Hall levels. The adapter fans that result out to two consumers.</text>
+  <text x="740" y="1378" text-anchor="middle" class="small">Fan-out A: Hall levels are transported by NativeSimAdapter UDP; fan-out B: valve angles are published by NativeSimAdapter over MQTT.</text>
+  <text x="740" y="1425" text-anchor="middle" class="small">The native-sim firmware (src/main.c) applies received values with gpio_emul_input_set; model Hall state becomes the firmware's emulated GPIO input.</text>
+
+  <rect x="35" y="1510" width="1410" height="330" class="panel" fill="#fff7ed" stroke="#fb923c"/>
+  <text x="740" y="1542" text-anchor="middle" class="head">QEMU CANopen collaboration · separate from QMP behavior devices</text>
+  <rect x="45" y="1555" width="210" height="42" rx="8" fill="#fff" stroke="#94a3b8"/><text x="150" y="1582" text-anchor="middle" class="participant">Python SDO test client</text>
+  <rect x="315" y="1555" width="210" height="42" rx="8" fill="#fff" stroke="#94a3b8"/><text x="420" y="1582" text-anchor="middle" class="participant">can-host-udp QOM</text>
+  <rect x="585" y="1555" width="210" height="42" rx="8" fill="#fff" stroke="#94a3b8"/><text x="690" y="1582" text-anchor="middle" class="participant">can-bus QOM</text>
+  <rect x="855" y="1555" width="210" height="42" rx="8" fill="#fff" stroke="#94a3b8"/><text x="960" y="1582" text-anchor="middle" class="participant">GartenNode bxCAN</text>
+  <rect x="1125" y="1555" width="250" height="42" rx="8" fill="#fff" stroke="#94a3b8"/><text x="1250" y="1582" text-anchor="middle" class="participant">Firmware CANopen CO_OD</text>
+  <path class="lifeline" d="M150 1597V1815M420 1597V1815M690 1597V1815M960 1597V1815M1250 1597V1815"/>
+  <text x="740" y="1620" text-anchor="middle" class="msg">1 · Python SDO client → can-host-udp QOM: UDP-CAN 72-byte datagram; request COB-ID 0x60E (node 14)</text><path class="message" d="M150 1628H420"/>
+  <text x="740" y="1647" text-anchor="middle" class="msg">2 · can-host-udp QOM → can-bus QOM: classic CAN frame (SDO upload/download request, DLC 8)</text><path class="message" d="M420 1655H690"/>
+  <text x="740" y="1674" text-anchor="middle" class="msg">3 · can-bus QOM → GartenNode bxCAN peripheral: route request frame onto MCU CAN controller</text><path class="message" d="M690 1682H960"/>
+  <text x="740" y="1701" text-anchor="middle" class="msg">4 · bxCAN peripheral → firmware CO_OD: CANopen SDO request; firmware alone serves object dictionary</text><path class="message" d="M960 1709H1250"/>
+  <text x="740" y="1728" text-anchor="middle" class="msg">5 · Firmware CO_OD → bxCAN → can-bus → can-host-udp: SDO response/abort, COB-ID 0x58E</text><path class="back" d="M1250 1736H960"/><path class="back" d="M960 1744H690"/><path class="back" d="M690 1752H420"/>
+  <text x="740" y="1771" text-anchor="middle" class="msg">6 · can-host-udp QOM → Python SDO client: UDP-CAN response datagram (SDO ACK/data/abort)</text><path class="back" d="M420 1779H150"/>
+  <text x="740" y="1808" text-anchor="middle" class="small">Configured as -object can-bus,id=bus0 and -object can-host-udp,…,canbus=bus0,host/port/local-port; no QMP link to CO_OD.</text>
+
+  <rect x="35" y="1855" width="1410" height="330" class="panel" fill="#f5f3ff" stroke="#a78bfa"/>
+  <text x="740" y="1887" text-anchor="middle" class="head">native-sim CANopen collaboration · CO_OD access over UDP-CAN gateway</text>
+  <rect x="45" y="1900" width="210" height="42" rx="8" fill="#fff" stroke="#94a3b8"/><text x="150" y="1927" text-anchor="middle" class="participant">UdpCanSdoClient</text>
+  <rect x="315" y="1900" width="210" height="42" rx="8" fill="#fff" stroke="#94a3b8"/><text x="420" y="1927" text-anchor="middle" class="participant">UDP-CAN gateway :46100</text>
+  <rect x="585" y="1900" width="210" height="42" rx="8" fill="#fff" stroke="#94a3b8"/><text x="690" y="1927" text-anchor="middle" class="participant">native-sim CAN transport</text>
+  <rect x="855" y="1900" width="210" height="42" rx="8" fill="#fff" stroke="#94a3b8"/><text x="960" y="1927" text-anchor="middle" class="participant">CAN controller</text>
+  <rect x="1125" y="1900" width="250" height="42" rx="8" fill="#fff" stroke="#94a3b8"/><text x="1250" y="1927" text-anchor="middle" class="participant">Wasserverteiler firmware CO_OD</text>
+  <path class="lifeline" d="M150 1942V2165M420 1942V2165M690 1942V2165M960 1942V2165M1250 1942V2165"/>
+  <text x="740" y="1965" text-anchor="middle" class="msg">1 · UdpCanSdoClient → gateway :46100: UDP-CAN SDO request for node 14 / object index:subindex</text><path class="message" d="M150 1973H420"/>
+  <text x="740" y="1992" text-anchor="middle" class="msg">2 · UDP-CAN gateway → native-sim CAN transport: relay SDO request frame to running node</text><path class="message" d="M420 2000H690"/>
+  <text x="740" y="2019" text-anchor="middle" class="msg">3 · native-sim CAN transport → CAN controller → firmware CO_OD: deliver CANopen SDO request</text><path class="message" d="M690 2027H960"/><path class="message" d="M960 2035H1250"/>
+  <text x="740" y="2054" text-anchor="middle" class="msg">4 · Firmware CO_OD → CAN controller → native transport → gateway: SDO response / abort</text><path class="back" d="M1250 2062H960"/><path class="back" d="M960 2070H690"/><path class="back" d="M690 2078H420"/>
+  <text x="740" y="2097" text-anchor="middle" class="msg">5 · UDP-CAN gateway → UdpCanSdoClient: response; integration test checks device type and module object</text><path class="back" d="M420 2105H150"/>
+  <text x="740" y="2142" text-anchor="middle" class="small">RUN_CAN_INTEGRATION=1; client defaults to CAN_GATEWAY_HOST=127.0.0.1 and CAN_GATEWAY_PORT=46100.</text>
+  <text x="740" y="2168" text-anchor="middle" class="small">Native-sim CANopen bypasses the Wasserverteiler MQTT behavior companion; both paths terminate at firmware CO_OD.</text>
+</svg>
